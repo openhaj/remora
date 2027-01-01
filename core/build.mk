@@ -21,6 +21,12 @@ EXEC		:= $(strip $(foreach p,$(PRODUCTS),$(call _exec,$(p))))
 LIBS		:= $(strip $(foreach p,$(PRODUCTS),$(call _static,$(p)) $(call _shared,$(p))))
 OUTPUTS		:= $(strip $(LIBS) $(EXEC))
 
+# Files of one product, and the name that is shown for it: libfoo.a, or
+# libfoo.{a,so} for both.
+unit_outputs	= $(strip $(call _static,$(1)) $(call _shared,$(1)) $(call _exec,$(1)))
+_label			= $(if $(word 2,$(1)),$(basename $(firstword $(1))).{a$(,)$(OS_SO)},$(1))
+unit_label		= $(or $(call _label,$(notdir $(call unit_outputs,$(1)))),$(MK_ID))
+
 LINKER = $(if $(NEEDS_CXX),$(CXX),$(CC))
 
 # What a product is linked with. A program takes the static libraries of
@@ -82,10 +88,11 @@ $(foreach p,$(ACTIVE),$(eval $(call _product_rules,$(p))))
 
 .PHONY: _objects _build _start
 
-_objects: $(OBJS)
+# MK_UNIT: the product to build.
+_objects: $(addprefix $(OBJDIR)/,$(addsuffix .o,$(call unit_src,$(MK_UNIT))))
 
 _start:
 	$(call lib_start)
 
-_build: _start $(OUTPUTS)
+_build: _start $(call unit_outputs,$(MK_UNIT))
 	$(call lib_end)

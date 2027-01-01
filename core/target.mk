@@ -64,7 +64,7 @@ Others need a file in mk/arch/ or mk/os/)
 endif
 
 # full | untested | freestanding | (empty: not supported)
-SUPPORT := $(firstword \
+SUPPORT := $(firstword $(if $(MK_TOOL),full) \
 	$(if $(filter $(TARGETS),$(TARGET)),full) \
 	$(if $(filter $(TARGETS_UNTESTED),$(TARGET)),untested) \
 	$(if $(HAS_LIB),$(if $(filter $(TARGETS),$(ARCH)-freestanding),freestanding)))

@@ -100,5 +100,15 @@ UNLISTED_SRC = $(filter-out $(_listed),$(patsubst $(SRC_DIR)/%,%,$(sort \
 SRC_LANGS	:= $(strip $(foreach l,$(LANGS),$(if $(filter %.$(l),$(SRC)),$(l))))
 _empty		:=
 _space		:= $(_empty) $(_empty)
-SRC_COUNTS	:= $(or $(subst $(_space),$(,),$(strip \
-	$(foreach l,$(SRC_LANGS),$(l):$(words $(filter %.$(l),$(SRC)))))),-)
+_counts		= $(or $(subst $(_space),$(,),$(strip $(foreach l,$(SRC_LANGS),\
+	$(if $(filter %.$(l),$(1)),$(l):$(words $(filter %.$(l),$(1))))))),-)
+SRC_COUNTS	:= $(call _counts,$(SRC))
+
+# ----- Units -----
+#
+# The products are built one by one: each is a unit of the plan, with its
+# own line. A file that several products have belongs to the first one.
+
+UNITS		= $(foreach p,$(ACTIVE),$(if $(call product_src,$(p)),$(p)))
+unit_src	= $(filter-out $(foreach q,$(call _before,$(1),$(ACTIVE)),$(call product_src,$(q))),\
+	$(call product_src,$(1)))

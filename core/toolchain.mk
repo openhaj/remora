@@ -5,7 +5,9 @@
 #   CPU=...               CPU of the target (see CPU_<arch> in config.mk)
 #   SYSROOT=...           headers and libs of a hosted cross target
 #
-# Out: CC, CXX, AR, TARGET_FLAGS, TARGET_LDFLAGS
+#   HOSTCC=...            compiler of this machine, for the tools
+#
+# Out: CC, CXX, AR, HOSTCC, TARGET_FLAGS, TARGET_LDFLAGS
 
 _has = $(shell command -v $(firstword $(1)) 2>/dev/null)
 
@@ -15,6 +17,8 @@ endif
 ifeq ($(filter clang gcc,$(TOOLCHAIN)),)
 $(call die,TOOLCHAIN must be clang or gcc (got '$(TOOLCHAIN)'))
 endif
+
+HOSTCC	?= $(if $(call _has,clang),clang,cc)
 
 # Prefix of the GNU tools of a cross target: arm-none-eabi-
 _gnu	:= $(if $(CROSS),$(OS_GNU_PREFIX))

@@ -13,7 +13,7 @@
 #
 # The walk is written to the plan, described in core/api.mk.
 
-DEP_NAMES := $(foreach d,$(DEPS),$(firstword $(subst >=, ,$(d))))
+DEP_NAMES := $(if $(MK_TOOL),,$(foreach d,$(DEPS),$(firstword $(subst >=, ,$(d)))))
 
 # ----- Flags from the deps (once they are in the plan) -----
 
@@ -22,7 +22,7 @@ ifneq ($(MK_PLAN),)
 
 _closure	:= $(sort $(foreach d,$(DEP_NAMES),$(d) $($(d).closure)))
 # A static library goes before the ones it uses: reverse build order.
-_order		:= $(if $(_closure),$(shell awk '{ print $$1 }' $(MK_PLAN)/order 2>/dev/null))
+_order		:= $(if $(_closure),$(shell awk '!seen[$$1]++ { print $$1 }' $(MK_PLAN)/order 2>/dev/null))
 DEP_ORDER	:= $(strip $(call _reverse,$(filter $(_closure),$(_order))))
 
 DEP_CPPFLAGS	:= $(foreach d,$(DEP_ORDER),$($(d).cppflags))
@@ -104,7 +104,7 @@ define _visit
 	elif [ "$$5" != - ]; then \
 		{ echo '$(1).version := ?'; echo "$(1).lib := $$5"; \
 		  echo "$(1).cppflags := -isystem $$2/include"; } > $(MK_PLAN)/$(1).mk; \
-		echo "$(1) ? - 0 0 $$5 $$2" >> $(MK_PLAN)/order; \
+		echo "$(1) ? - 0 0 $$5 $$2 - $$(basename "$$5") -" >> $(MK_PLAN)/order; \
 	else \
 		echo "$(C_ERR)$(1): $$2 does not use remora.$(C_RESET)" >&2; \
 		echo '  give a built archive: make $(call _prefix,$(1))_DIR=<path> $(call _prefix,$(1))_LIB=<file.a>' >&2; \

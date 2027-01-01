@@ -24,7 +24,7 @@
 #      one does the same for its own, so every library exists once.
 #   3. Every project reports its files and flags (api.mk). That is the
 #      plan: the totals are known before the first compile.
-#   4. The libraries are built in order, the base project last (build.mk),
+#   4. The products are built in order, the base project last (build.mk),
 #      and display.mk draws the progress. Only what changed is compiled.
 #
 # README.md has the details.
@@ -69,11 +69,14 @@ include $(REMORA)/core/target.mk
 # _resolve, _export, _objects and _build are the only goals that run
 # inside a plan: any other goal makes this project the base.
 ifeq ($(filter _%,$(MAKECMDGOALS)),)
-override MK_OUT		:= $(abspath $(BUILD_DIR))/$(TARGET)$(addprefix /,$(VARIANT))/$(MODE)
-override MK_PLAN	:=
-override MK_AS		:=
-override MK_CWD		:= $(CURDIR)
-override MK_PIC		= $(if $(filter shared,$(foreach p,$(ACTIVE),$(call product_type,$(p)))),1)
+override MK_OUT			:= $(abspath $(BUILD_DIR))/$(TARGET)$(addprefix /,$(VARIANT))/$(MODE)
+override MK_HOST_OUT	:= $(abspath $(BUILD_DIR))/$(HOST)/release
+override MK_PLAN		:=
+override MK_AS			:=
+override MK_UNIT		:=
+override MK_TOOL		:=
+override MK_CWD			:= $(CURDIR)
+override MK_PIC			= $(if $(filter shared,$(foreach p,$(ACTIVE),$(call product_type,$(p)))),1)
 endif
 MK_ID := $(or $(MK_AS),$(PROJECT_NAME))
 
@@ -90,8 +93,10 @@ endif
 # Rules of this project only (see README.md). EXTRA_OUTPUTS: files made
 # from the result, when this project is the base.
 -include project.mk
-ifeq ($(MK_AS),)
+ifeq ($(MK_AS)$(MK_TOOL),)
+  ifneq ($(filter $(MK_UNIT),$(lastword $(UNITS))),)
 _build: $(EXTRA_OUTPUTS)
+  endif
 ALL_OUTPUTS := $(OUTPUTS) $(EXTRA_OUTPUTS)
 endif
 
@@ -100,7 +105,7 @@ endif
 all: MK_PLAN := $(MK_OUT)/plan
 all:
 	@$(show_header)
-ifneq ($(DEP_NAMES),)
+ifneq ($(strip $(DEP_NAMES) $(TOOLS)),)
 	@$(call section,Dependencies)
 endif
 	+@$(call walk,$(MK_PLAN))

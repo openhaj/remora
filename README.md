@@ -9,7 +9,7 @@ Needs GNU make 4.0+, a POSIX shell with awk, clang (or gcc), and git.
 - [Add it to a project](#add-it-to-a-project), [update it](#update-it)
 - [Commands](#commands), [options](#options), [output](#output)
 - [`config.mk`](#configmk), [`sources.mk`](#sourcesmk), [`project.mk`](#projectmk)
-- [Several libraries or programs](#several-libraries-or-programs)
+- [Several libraries or programs](#several-libraries-or-programs), [tools](#tools)
 - [Targets](#targets), [add a target](#add-a-target), [languages](#languages)
 - [Dependencies](#dependencies), [release](#release), [license headers](#license-headers)
 - [Inside remora](#inside-remora), [license](#license)
@@ -79,6 +79,7 @@ Add `-j` to compile in parallel.
 | `TARGET=<arch>-<os>` | Target, or `host`. See [targets](#targets) |
 | `MODE=` | `release`, `debug` or `asan` |
 | `TOOLCHAIN=` | `clang` (default if installed) or `gcc` |
+| `HOSTCC=` | Compiler of this machine, for the [tools](#tools) |
 | `CC=` `CXX=` `AR=` `CPU=` `SYSROOT=` | Force a tool, a CPU, the headers of a hosted cross target |
 | `CPPFLAGS=` `CFLAGS=` `CXXFLAGS=` `LDFLAGS=` `LDLIBS=` | Added last |
 | `<NAME>_DIR=` `<NAME>_LIB=` | Use this copy of a [dependency](#dependencies) |
@@ -88,12 +89,13 @@ Add `-j` to compile in parallel.
 
 ## Output
 
-Files go to `build/<target>/<mode>/`, dependencies included. Only the files
-that need compiling count in the progress. The others are shown apart:
+Files go to `build/<target>/<mode>/`, dependencies included. Each line is
+something to build, and the project it comes from. Only the files that need
+compiling count in the progress, the others are shown apart:
 
 ```text
-  hajlibc  up to date                        (10 cached)  libhajc.a
-  kelpfs   [####################] 100%  1/1  (3 cached)   libkelpfs.a
+  libhajc.a    up to date                        (34 cached)  in hajlibc
+  dancingbits  [####################] 100%  1/1               in fisheye
 ```
 
 ## `config.mk`
@@ -188,8 +190,35 @@ tool_LDLIBS   := -lreadline
 use. Programs take the static libraries, shared libraries take the shared
 ones. Shared libraries are only made for targets with an OS.
 
-`_NAME`, `_TARGETS`, `_LDFLAGS` and `_LDLIBS` are optional. Compile flags are
+`_NAME`, `_TARGETS`, `_LDFLAGS`, `_LDLIBS` and [`_TOOLS`](#tools) are optional. Compile flags are
 common to the whole project.
+
+### Tools
+
+A build sometimes runs a program of its own project: an encoder, a code
+generator. `<product>_TOOLS` lists them:
+
+```make
+PRODUCTS := encoder kernel
+
+encoder_TYPE   := exec
+encoder_GROUPS := TOOLS
+
+kernel_TYPE    := exec
+kernel_GROUPS  := KERNEL
+kernel_TOOLS   := encoder
+```
+
+A tool is built before the product, like a dependency, but for this machine
+and in release mode, whatever `TARGET` and `MODE` are. `$(call tool,encoder)`
+is its path, for the rules of `project.mk`:
+
+```make
+$(IMAGE): $(EXEC) $(call tool,encoder)
+```
+
+It cannot use the other products nor `DEPS`, and this machine needs its arch
+and OS files. Set `encoder_TARGETS` if it is not a product of every target.
 
 ## Targets
 
