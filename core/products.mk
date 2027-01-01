@@ -1,0 +1,62 @@
+# core/products.mk - what the project builds: libraries and programs.
+#
+# In:  PRODUCTS and <product>_* from config.mk, or TYPE and NAME, which
+#      make a single product out of every source file
+# Out: PRODUCTS, ACTIVE (the ones built for this target), and functions
+#      that describe one product
+
+SINGLE := $(if $(PRODUCTS),,1)
+ifneq ($(SINGLE),)
+PRODUCTS		:= $(NAME)
+$(NAME)_TYPE	:= $(TYPE)
+endif
+
+# ----- Checks -----
+
+_before = $(if $(filter-out $(1),$(firstword $(2))),$(firstword $(2)) $(call _before,$(1),$(wordlist 2,$(words $(2)),$(2))))
+_what	= $(if $(SINGLE),TYPE,$(1)_TYPE)
+
+define _check_product
+ifeq ($$(or $$(filter exec static shared,$$($(1)_TYPE)),none),none)
+$$(call die,$$(call _what,$(1)) must be exec$$(,) static$$(,) shared or "static shared" (got '$$($(1)_TYPE)'))
+endif
+ifneq ($$(filter-out exec static shared,$$($(1)_TYPE)),)
+$$(call die,$$(call _what,$(1)) must be exec$$(,) static$$(,) shared or "static shared" (got '$$($(1)_TYPE)'))
+endif
+ifneq ($$(and $$(filter exec,$$($(1)_TYPE)),$$(filter static shared,$$($(1)_TYPE))),)
+$$(call die,$$(call _what,$(1)): exec cannot be mixed with a library)
+endif
+ifneq ($$(filter-out $$(call _before,$(1),$$(PRODUCTS)),$$($(1)_USES)),)
+$$(call die,$(1)_USES: $$(filter-out $$(call _before,$(1),$$(PRODUCTS)),$$($(1)_USES)) must be in PRODUCTS$$(,) before $(1))
+endif
+$$(foreach u,$$($(1)_USES),$$(if $$(filter static,$$($$(u)_TYPE)),,$$(call die,$(1) uses $$(u): $$(u)_TYPE must include static)))
+endef
+$(foreach p,$(PRODUCTS),$(eval $(call _check_product,$(p))))
+
+# Name of the file: lib<name>.a, <name>.
+product_name = $(or $(if $(SINGLE),,$($(1)_NAME)),$(1))
+_files := $(foreach p,$(PRODUCTS),$(if $(filter exec,$($(p)_TYPE)),,lib)$(call product_name,$(p)))
+ifneq ($(words $(_files)),$(words $(sort $(_files))))
+$(call die,two products of config.mk make the same file)
+endif
+
+# Set if a product is a library.
+HAS_LIB := $(strip $(foreach p,$(PRODUCTS),$(filter static shared,$($(p)_TYPE))))
+
+# ----- Products of this target (after core/target.mk) -----
+
+# What a product really makes here. A dep only gives its static
+# libraries. Without an OS, there is nothing to load a shared one.
+# A program does not run on an OS just because its arch is supported.
+product_type = $(strip $(if $(MK_AS),$(filter static,$($(1)_TYPE)),\
+	$(filter static $(if $(OS_HOSTED),shared) \
+		$(if $(filter freestanding,$(SUPPORT)),,exec),$($(1)_TYPE))))
+
+_on_target = $(if $($(1)_TARGETS),$(filter $($(1)_TARGETS),$(TARGET) \
+	$(if $(filter freestanding,$(SUPPORT)),$(ARCH)-freestanding)),1)
+ACTIVE = $(foreach p,$(PRODUCTS),$(if $(call _on_target,$(p)),$(if $(call product_type,$(p)),$(p))))
+
+# Every product that $(1) needs, dependents first: the link order.
+_reverse		= $(if $(1),$(call _reverse,$(wordlist 2,$(words $(1)),$(1))) $(firstword $(1)))
+_uses			= $(foreach u,$($(1)_USES),$(u) $(call _uses,$(u)))
+product_uses	= $(call _reverse,$(filter $(call _uses,$(1)),$(PRODUCTS)))

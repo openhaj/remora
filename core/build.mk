@@ -1,0 +1,91 @@
+# core/build.mk - compile and link one project (the base or a dep).
+#
+# In:  SRC, the products, the flags, and the plan (see core/deps.mk)
+# Out: OUTPUTS (EXEC and LIBS) in $(MK_OUT), objects in $(MK_OUT)/obj/<name>/
+
+.DELETE_ON_ERROR:
+
+OBJDIR	:= $(MK_OUT)/obj/$(MK_ID)
+OBJS	:= $(addprefix $(OBJDIR)/,$(addsuffix .o,$(SRC)))
+
+# Path of each kind of file of a product; empty if it is not made here.
+_has_type	= $(and $(filter $(1),$(ACTIVE)),$(filter $(2),$(call product_type,$(1))),$(call product_src,$(1)))
+_static		= $(if $(call _has_type,$(1),static),$(MK_OUT)/lib$(call product_name,$(1)).a)
+_shared		= $(if $(call _has_type,$(1),shared),$(MK_OUT)/lib$(call product_name,$(1)).$(OS_SO))
+_exec		= $(if $(call _has_type,$(1),exec),$(MK_OUT)/$(call product_name,$(1))$(OS_EXE))
+
+# Dependents first, as the linker wants them.
+STATIC_LIB	:= $(strip $(foreach p,$(call _reverse,$(PRODUCTS)),$(call _static,$(p))))
+SHARED_LIB	:= $(strip $(foreach p,$(PRODUCTS),$(call _shared,$(p))))
+EXEC		:= $(strip $(foreach p,$(PRODUCTS),$(call _exec,$(p))))
+LIBS		:= $(strip $(foreach p,$(PRODUCTS),$(call _static,$(p)) $(call _shared,$(p))))
+OUTPUTS		:= $(strip $(LIBS) $(EXEC))
+
+LINKER = $(if $(NEEDS_CXX),$(CXX),$(CC))
+
+# What a product is linked with. A program takes the static libraries of
+# the project, so it runs alone; a shared library takes the shared ones,
+# so their code is not there twice.
+_link_shared	= $(and $(call _shared,$(1)),$(call _shared,$(2)))
+_own_libs		= $(foreach u,$(call product_uses,$(1)),$(or $(call _link_shared,$(1),$(u)),$(call _static,$(u))))
+_own_flags		= $(foreach u,$(call product_uses,$(1)),$(if $(call _link_shared,$(1),$(u)),\
+	-L$(MK_OUT) -l$(call product_name,$(u)),$(call _static,$(u))))
+_ldflags		= $(ALL_LDFLAGS) $($(1)_LDFLAGS) $(call _by,$(1)_LDFLAGS)
+_ldlibs			= $(call _own_flags,$(1)) $($(1)_LDLIBS) $(call _by,$(1)_LDLIBS) $(ALL_LDLIBS)
+
+# ----- Rebuild when flags or the file list change -----
+
+# $(call _stamp,file,content): rewrite the file only if it differs.
+_same	= $(shell [ "$$(cat $(1) 2>/dev/null)" = '$(subst ','\'',$(2))' ] && echo 1)
+_stamp	= $(if $(_same),,$(file >$(1),$(2)))
+
+# The color of the messages does not change the object.
+ifneq ($(filter _objects _build,$(MAKECMDGOALS)),)
+$(shell mkdir -p $(OBJDIR))
+$(foreach l,$(SRC_LANGS),$(call _stamp,$(OBJDIR)/.compile.$(l),$(filter-out \
+	$(or $(DIAG),-),$(LANG_$(l)_CMD))))
+$(foreach p,$(ACTIVE),$(call _stamp,$(OBJDIR)/.link.$(p),$(strip $(LINKER) $(AR) \
+	$(call _ldflags,$(p)) $(call _ldlibs,$(p)) $(call product_src,$(p)))))
+-include $(OBJS:.o=.d)
+endif
+
+# ----- Compile: one rule per language -----
+
+define _lang_rule
+$$(OBJDIR)/%.$(1).o: $$(SRC_DIR)/%.$(1) $$(OBJDIR)/.compile.$(1) | _start
+	$$(call step,$$(LANG_$(1)_LABEL),$$(LANG_$(1)_COLOR),$$(LANG_$(1)_CMD))
+endef
+$(foreach l,$(SRC_LANGS),$(eval $(call _lang_rule,$(l))))
+
+# ----- Link: the rules of one product -----
+
+define _product_rules
+_objs_$(1) := $$(addprefix $$(OBJDIR)/,$$(addsuffix .o,$$(call product_src,$(1))))
+
+ifneq ($$(call _static,$(1)),)
+$$(call _static,$(1)): $$(_objs_$(1)) $$(OBJDIR)/.link.$(1) | _start
+	@rm -f $$@
+	$$(call link,AR,$$(AR) rcs $$@ $$(_objs_$(1)))
+endif
+ifneq ($$(call _shared,$(1)),)
+$$(call _shared,$(1)): $$(_objs_$(1)) $$(OBJDIR)/.link.$(1) $$(call _own_libs,$(1)) $$(DEP_LIBS) | _start
+	$$(call link,LD,$$(LINKER) -shared $$(call _ldflags,$(1)) $$(_objs_$(1)) $$(call _ldlibs,$(1)) -o $$@)
+endif
+ifneq ($$(call _exec,$(1)),)
+$$(call _exec,$(1)): $$(_objs_$(1)) $$(OBJDIR)/.link.$(1) $$(call _own_libs,$(1)) $$(DEP_LIBS) | _start
+	$$(call link,LD,$$(LINKER) $$(call _ldflags,$(1)) $$(_objs_$(1)) $$(call _ldlibs,$(1)) -o $$@)
+endif
+endef
+$(foreach p,$(ACTIVE),$(eval $(call _product_rules,$(p))))
+
+# ----- Entry points, called by the base -----
+
+.PHONY: _objects _build _start
+
+_objects: $(OBJS)
+
+_start:
+	$(call lib_start)
+
+_build: _start $(OUTPUTS)
+	$(call lib_end)
