@@ -23,7 +23,7 @@
 #   MK_PIC   1: build with -fPIC     MK_UNIT  product to build
 #   MK_TOOL  1: MK_UNIT is a tool    MK_HOST_OUT  output of the tools
 
-MK_API := 2
+MK_API := 3
 
 NEEDS_CXX := $(firstword $(DEP_CXX) $(foreach l,$(SRC_LANGS),$(LANG_$(l)_CXX)))
 
@@ -81,16 +81,21 @@ _tool_args = TARGET=$(HOST) MODE=release CC='$(HOSTCC)' CPU= SYSROOT= \
 	CPPFLAGS= CFLAGS= CXXFLAGS= LDFLAGS= LDLIBS= \
 	MK_OUT=$(MK_HOST_OUT) MK_HOST_OUT=$(MK_HOST_OUT) MK_CWD=$(MK_CWD) MK_PIC= MK_TOOL=1
 
-# Build every product of the plan, in order.
-build_plan = for l in $$(awk '$$8 != "-" { print $$1 ":" $$8 ":" $$10 ":" $$7 }' $(MK_PLAN)/order); do \
+# Build every product of the plan, in order. The display runs next to it,
+# until nobody can write to fd 9 any more: see core/display.mk.
+build_plan = mkfifo $(MK_PLAN)/events $(MK_PLAN)/ack || exit 1; \
+	$(_display) < $(MK_PLAN)/events 8> $(MK_PLAN)/ack & \
+	exec 9> $(MK_PLAN)/events 8< $(MK_PLAN)/ack; ok=1; \
+	for l in $$(awk '$$8 != "-" { print $$1 ":" $$8 ":" $$10 ":" $$7 }' $(MK_PLAN)/order); do \
 		id=$${l%%:*}; l=$${l\#*:}; unit=$${l%%:*}; l=$${l\#*:}; tool=$${l%%:*}; dir=$${l\#*:}; \
 		as=$$id; [ "$$id" != '$(MK_ID)' ] || as=; \
 		if [ "$$tool" = 1 ]; then \
 			$(MAKE) -C "$$dir" _build $(_tool_args) MK_PLAN=$(MK_PLAN) MK_AS=$$as MK_UNIT=$$unit; \
 		else \
 			$(MAKE) -C "$$dir" _build $(_args) MK_PLAN=$(MK_PLAN) MK_AS=$$as MK_UNIT=$$unit; \
-		fi || exit 1; \
-	done
+		fi || { ok=; break; }; \
+	done; \
+	exec 9>&-; wait; [ -n "$$ok" ]
 
 # The plan for another program, one line per product, deps first:
 #   project version target counts files todo origin owner output dir product

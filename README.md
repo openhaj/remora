@@ -319,7 +319,8 @@ The author is `AUTHOR_NAME` and `AUTHOR_EMAIL` from the environment, else
 | `core/target.mk` `toolchain.mk` `flags.mk` | Target, compiler, flags |
 | `core/products.mk` `files.mk` | What to build, from which files |
 | `core/deps.mk` `api.mk` | Find the dependencies, and how projects talk to each other |
-| `core/build.mk` `display.mk` `color.mk` | Compile and link, what is printed |
+| `core/build.mk` | Compile and link |
+| `core/display.mk` `display.sh` `color.mk` | What is printed: one process draws, the jobs send it events |
 | `arch/` `os/` `lang/` | One file per arch, OS and language |
 | `scripts/` `hooks/` | Headers, release, git hooks |
 
