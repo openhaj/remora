@@ -24,7 +24,8 @@
 #      one does the same for its own, so every library exists once.
 #   3. Every project reports its files and flags (api.mk). That is the
 #      plan: the totals are known before the first compile.
-#   4. The products are built in order, the base project last (build.mk),
+#   4. The products are compiled together, then linked in order, the base
+#      project last (plan.mk, build.mk),
 #      and display.mk draws the progress. Only what changed is compiled.
 #
 # README.md has the details.
@@ -76,7 +77,7 @@ override MK_AS			:=
 override MK_UNIT		:=
 override MK_TOOL		:=
 override MK_CWD			:= $(CURDIR)
-override MK_PIC			= $(if $(filter shared,$(foreach p,$(ACTIVE),$(call product_type,$(p)))),1)
+override MK_PIC			= $(if $(filter shared,$(foreach p,$(_available),$(if $($(p)_ISOLATED),,$(call product_type,$(p))))),1)
 endif
 MK_ID := $(or $(MK_AS),$(PROJECT_NAME))
 
@@ -113,7 +114,7 @@ endif
 	@$(show_plan)
 	@$(call section,Build)
 	+@$(build_plan)
-	@$(if $(LIVE),echo;) $(if $(OUTPUTS),\
+	@$(if $(OUTPUTS),\
 		printf '\n'; printf '%s\n' $(foreach o,$(ALL_OUTPUTS),'$(C_OK)OK$(C_RESET) $(o:$(CURDIR)/%=%)'),\
 		printf '\n%s\n' '$(C_WARN)No file listed in sources.mk for $(TARGET)$(C_RESET)')
 	@$(if $(UNLISTED_SRC),echo '$(C_WARN)warning$(C_RESET): $(words $(UNLISTED_SRC)) file(s) of $(SRC_DIR)/ not in sources.mk$(,) see `make sources`',:)
@@ -297,6 +298,7 @@ endif
 		'TOOLCHAIN=' 'clang (default) or gcc; or CC= AR= CPU= SYSROOT=' \
 		'<NAME>_DIR=' 'use this copy of a dep; <NAME>_LIB= for a built archive' \
 		'OFFLINE=1' 'never pull' \
+		$(if $(SINGLE),,'ONLY=' 'build one product: $(PRODUCTS)') \
 		'WERROR=1' 'warnings are errors' \
 		'SHOW_FLAGS=1' 'print the commands' \
 		'UNWIND=1' 'one line per file' \

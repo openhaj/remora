@@ -2,8 +2,8 @@
 #
 # During the build, one process draws: core/display.sh. The jobs send it
 # one line each, on fd 9, and never wait for it. On a terminal, it redraws
-# two lines in place: what is being built, and the total. Elsewhere (file,
-# CI): one line per file.
+# in place one line per product, and the total. Elsewhere (file, CI): one
+# line per file.
 
 # ----- Started by the base, in build_plan -----
 
@@ -13,7 +13,11 @@ _display = C_RESET='$(C_RESET)' C_TITLE='$(C_TITLE)' C_DIM='$(C_DIM)' \
 
 # ----- Events, sent by the jobs (the list is in core/display.sh) -----
 
-_send = printf '%s\n' '$(1)' >&9
+# $(call _send,event,text), for the product being built.
+_send = printf '%s\n' '$(1) $(MK_LINE) $(2)' >&9
+
+# After a failure, do nothing more in the other projects, unless -k.
+_go_on = $(if $(findstring k,$(firstword -$(MAKEFLAGS))),,[ ! -e $(MK_PLAN)/failed ] || exit 0;)
 
 # Run $(1). What it says goes to a file, if it says something. On failure,
 # wait until it is printed: make prints its own error after. $(2): label.
@@ -21,9 +25,10 @@ define _run
 if out=$$( { $(1); } 2>&1 9>&- 8<&- ); then ok=1; else ok=; fi; \
 	log=$(MK_PLAN)/out.$$$$; \
 	if [ -z "$$ok" ]; then \
-		printf '%s\n' "$$out" > $$log; echo "fail $$log "'$(2)' >&9; read -r _ <&8; exit 1; \
+		: > $(MK_PLAN)/failed; printf '%s\n' "$$out" > $$log; \
+		echo "fail $(MK_LINE) $$log "'$(2)' >&9; read -r _ <&8; exit 1; \
 	fi; \
-	if [ -n "$$out" ]; then printf '%s\n' "$$out" > $$log; echo "out $$log" >&9; fi
+	if [ -n "$$out" ]; then printf '%s\n' "$$out" > $$log; echo "out $(MK_LINE) $$log" >&9; fi
 endef
 
 _show = $(if $(filter 1,$(SHOW_FLAGS)),printf '%s\n' '$(C_DIM)$(subst ','\'',$(1))$(C_RESET)';)
@@ -32,22 +37,20 @@ _show = $(if $(filter 1,$(SHOW_FLAGS)),printf '%s\n' '$(C_DIM)$(subst ','\'',$(1
 
 ifeq ($(MK_COUNT),1)
 step		= @: @STEP@
-lib_start	=
 else
 # $(call step,CC,color,command): compile $< into $@ and count it.
 define step
-@mkdir -p $(@D); $(call _show,$(3)) $(call _run,$(3),$<); \
-	$(call _send,step $(2)$(1)$(C_RESET) $<)
+@$(_go_on) mkdir -p $(@D); $(call _show,$(3)) $(call _run,$(3),$<); \
+	$(call _send,step,$(2)$(1)$(C_RESET) $<)
 endef
-
-# Before the first file of a product, and after the last one.
-lib_start	= @$(call _send,unit $(MK_ID) $(MK_UNIT) $(or $(MK_TOOL),-))
 endif
-lib_end		= @$(call _send,end)
+
+# Once the product is done.
+unit_end	= @$(call _send,end)
 
 # $(call link,AR,command): create $@. Other files may be compiling.
 define link
-@$(call _send,link $(C_LINK)$(1)$(C_RESET) $(@F)); $(call _show,$(2)) \
+@$(_go_on) $(call _send,link,$(C_LINK)$(1)$(C_RESET) $(@F)); $(call _show,$(2)) \
 	$(call _run,$(2),$(1) $(@F))
 endef
 

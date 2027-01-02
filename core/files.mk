@@ -47,7 +47,8 @@ endif
 # ----- Products -----
 #
 # With PRODUCTS, only the categories of the products of this target are
-# built. A category can be in several products: it is compiled once.
+# built. A category can be in several products: it is compiled once, except
+# for the products with their own flags.
 
 group_users = $(strip $(foreach p,$(PRODUCTS),$(if $(filter $(1),$($(p)_GROUPS)),$(p))))
 
@@ -58,6 +59,7 @@ $(foreach p,$(PRODUCTS),$(foreach g,$(filter-out $(SRC_GROUPS),$($(p)_GROUPS)),\
 $(foreach g,$(SRC_GROUPS),$(if $(call group_users,$(g)),,$(call die,group $(g) of sources.mk is in no product: add it to a <product>_GROUPS)))
 $(foreach p,$(ACTIVE),$(foreach u,$(filter-out $(ACTIVE),$($(p)_USES)),\
 	$(call die,$(p) uses $(u)$(,) which is not built for $(TARGET): see $(u)_TARGETS)))
+$(foreach p,$(filter-out $(PRODUCTS),$(_only)),$(call die,ONLY=$(p): the products are $(PRODUCTS)))
 $(if $(strip $(SRC)),$(call die,with PRODUCTS$(,) put the files of SRC in a group))
 endif
 
@@ -107,8 +109,8 @@ SRC_COUNTS	:= $(call _counts,$(SRC))
 # ----- Units -----
 #
 # The products are built one by one: each is a unit of the plan, with its
-# own line. A file that several products have belongs to the first one.
+# own line. A file that several products share belongs to the first one.
 
 UNITS		= $(foreach p,$(ACTIVE),$(if $(call product_src,$(p)),$(p)))
-unit_src	= $(filter-out $(foreach q,$(call _before,$(1),$(ACTIVE)),$(call product_src,$(q))),\
-	$(call product_src,$(1)))
+unit_src	= $(filter-out $(if $(call has_own,$(1)),,$(foreach q,$(call _before,$(1),$(ACTIVE)),\
+	$(if $(call has_own,$(q)),,$(call product_src,$(q))))),$(call product_src,$(1)))

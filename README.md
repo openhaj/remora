@@ -84,6 +84,7 @@ Add `-j` to compile in parallel.
 | `CPPFLAGS=` `CFLAGS=` `CXXFLAGS=` `LDFLAGS=` `LDLIBS=` | Added last |
 | `<NAME>_DIR=` `<NAME>_LIB=` | Use this copy of a [dependency](#dependencies) |
 | `OFFLINE=1` | Never pull |
+| `ONLY=<product>` | Build one of the [products](#several-libraries-or-programs), with what it uses |
 | `WERROR=1` | Warnings are errors |
 | `SHOW_FLAGS=1` `UNWIND=1` `COLOR=` | Print the commands / one line per file / `auto`, `always`, `never` |
 
@@ -91,7 +92,8 @@ Add `-j` to compile in parallel.
 
 Files go to `build/<target>/<mode>/`, dependencies included. Each line is
 something to build, and the project it comes from. Only the files that need
-compiling count in the progress, the others are shown apart:
+compiling count in the progress, the others are shown apart. With `-j`, every
+project is compiled at the same time; only the links wait for each other.
 
 ```text
   libhajc.a    up to date                        (34 cached)  in hajlibc
@@ -190,8 +192,30 @@ tool_LDLIBS   := -lreadline
 use. Programs take the static libraries, shared libraries take the shared
 ones. Shared libraries are only made for targets with an OS.
 
-`_NAME`, `_TARGETS`, `_LDFLAGS`, `_LDLIBS` and [`_TOOLS`](#tools) are optional. Compile flags are
-common to the whole project.
+`_NAME`, `_TARGETS`, `_LDFLAGS`, `_LDLIBS` and [`_TOOLS`](#tools) are
+optional. `make ONLY=ssl` builds one product, with what it uses.
+
+### Flags of one product
+
+The files are compiled once, with the flags of the project, even if several
+products have them. A product with `_CPPFLAGS`, `_CFLAGS` or `_CXXFLAGS` adds
+its own, and its files are then compiled for it alone. For example, the same
+code as a library and as a plugin:
+
+```make
+PRODUCTS := foo plugin
+
+foo_TYPE        := static
+foo_GROUPS      := CORE
+
+plugin_TYPE     := shared
+plugin_GROUPS   := CORE PLUGIN
+plugin_CPPFLAGS := -DFOO_PLUGIN
+```
+
+With `plugin_ISOLATED := 1`, it takes nothing else from the project:
+no `PROJECT_*` or `EXPORT_*` flags, no `INC_DIR` and no `DEPS`. Only `STD`,
+`WARNINGS`, the flags of the target and of the mode, and its own remain.
 
 ### Tools
 
@@ -319,7 +343,7 @@ The author is `AUTHOR_NAME` and `AUTHOR_EMAIL` from the environment, else
 | `core/target.mk` `toolchain.mk` `flags.mk` | Target, compiler, flags |
 | `core/products.mk` `files.mk` | What to build, from which files |
 | `core/deps.mk` `api.mk` | Find the dependencies, and how projects talk to each other |
-| `core/build.mk` | Compile and link |
+| `core/plan.mk` `build.mk` | In which order everything is built, compile and link |
 | `core/display.mk` `display.sh` `color.mk` | What is printed: one process draws, the jobs send it events |
 | `arch/` `os/` `lang/` | One file per arch, OS and language |
 | `scripts/` `hooks/` | Headers, release, git hooks |
