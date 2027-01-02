@@ -66,8 +66,9 @@ _on_target = $(if $($(1)_TARGETS),$(filter $($(1)_TARGETS),$(TARGET) \
 _available = $(foreach p,$(PRODUCTS),$(if \
 	$(call _on_target,$(p)),$(if $(call product_type,$(p)),$(p))))
 
-# ONLY=<product>: nothing else, except what it uses. For the base only.
-_only	= $(if $(MK_AS),,$(ONLY))
+# ONLY=<product>: nothing else, except what it uses. Without it, the products
+# of DEFAULT_PRODUCTS. ONLY=all, or none of them: everything. For the base only.
+_only	= $(if $(MK_AS),,$(filter-out all,$(or $(ONLY),$(DEFAULT_PRODUCTS))))
 ACTIVE	= $(if $(MK_TOOL),$(MK_UNIT),$(if $(_only),$(filter \
 	$(_only) $(foreach p,$(_only),$(call _uses,$(p))),$(_available)),$(_available)))
 

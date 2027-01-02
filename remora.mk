@@ -130,10 +130,11 @@ run: all
 	$(if $(CROSS),$(call die,cannot run a $(TARGET) program on $(HOST)))
 	@$(_run_exec) $(ARGS)
 
-# Every verified target (TARGETS). Goes on after a failure, fails at the end.
+# Every product, for every verified target (TARGETS). Goes on after a failure,
+# fails at the end.
 all-targets:
 	+@ok=; ko=; for t in $(VERIFIED); do \
-		if $(MAKE) all TARGET=$$t; then ok="$$ok $$t"; else ko="$$ko $$t"; fi; echo; \
+		if $(MAKE) all TARGET=$$t ONLY=$(or $(ONLY),all); then ok="$$ok $$t"; else ko="$$ko $$t"; fi; echo; \
 	done; \
 	$(call section,Targets); \
 	for t in $$ok; do echo "  $(C_OK)ok$(C_RESET)      $$t"; done; \
@@ -298,7 +299,7 @@ endif
 		'TOOLCHAIN=' 'clang (default) or gcc; or CC= AR= CPU= SYSROOT=' \
 		'<NAME>_DIR=' 'use this copy of a dep; <NAME>_LIB= for a built archive' \
 		'OFFLINE=1' 'never pull' \
-		$(if $(SINGLE),,'ONLY=' 'build one product: $(PRODUCTS)') \
+		$(if $(SINGLE),,'ONLY=' 'build one product: $(PRODUCTS)$(,) or all') \
 		'WERROR=1' 'warnings are errors' \
 		'SHOW_FLAGS=1' 'print the commands' \
 		'UNWIND=1' 'one line per file' \

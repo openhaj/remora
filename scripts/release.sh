@@ -14,7 +14,8 @@
 #
 # Result, in <RELEASE_DIR>/vX.Y.Z/:
 #   <name>-X.Y.Z.tar.gz            sources, submodules included
-#   <name>-X.Y.Z-<target>.tar.gz   one per target of TARGETS: bin/ or lib/,
+#   <name>-X.Y.Z-<target>.tar.gz   one per target of TARGETS, with every
+#                                  product: bin/ or lib/,
 #                                  include/, LICENSE, README, CHANGELOG
 #   SHA256SUMS
 #
@@ -96,7 +97,7 @@ for target in $TARGETS; do
     variant=$(get VARIANT TARGET="$target")
     pkg=$NAME-$VERSION-$target${variant:+-$variant}
     # shellcheck disable=SC2086
-    $MAKE --no-print-directory $JOBS stage TARGET="$target" MODE=release \
+    $MAKE --no-print-directory $JOBS stage TARGET="$target" MODE=release ONLY=all \
         BUILD_DIR="$WORK/build" STAGE="$WORK/$pkg"
     pack "$pkg"
 done

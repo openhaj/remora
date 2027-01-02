@@ -3,7 +3,8 @@
 #   TOOLCHAIN=clang|gcc   default: clang when installed
 #   CC=... CXX=... AR=... force a program
 #   CPU=...               CPU of the target (see CPU_<arch> in config.mk)
-#   SYSROOT=...           headers and libs of a hosted cross target
+#   SYSROOT=...           headers and libs of a hosted cross target. Also
+#                         SYSROOT_<arch>, for `make package` for example
 #
 #   HOSTCC=...            compiler of this machine, for the tools
 #
@@ -39,7 +40,8 @@ ifeq ($(call _has,$(CC)),)
 $(call die,compiler '$(CC)' not found for $(TARGET))
 endif
 
-CPU ?= $(lastword $(call _by,CPU))
+CPU		?= $(lastword $(call _by,CPU))
+SYSROOT	?= $(lastword $(call _by,SYSROOT))
 
 TARGET_FLAGS := \
 	$(if $(CPU),$(ARCH_CPU_FLAG)$(CPU),$(ARCH_MARCH)) $(ARCH_CFLAGS) $(OS_CFLAGS) \

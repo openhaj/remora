@@ -84,7 +84,7 @@ Add `-j` to compile in parallel.
 | `CPPFLAGS=` `CFLAGS=` `CXXFLAGS=` `LDFLAGS=` `LDLIBS=` | Added last |
 | `<NAME>_DIR=` `<NAME>_LIB=` | Use this copy of a [dependency](#dependencies) |
 | `OFFLINE=1` | Never pull |
-| `ONLY=<product>` | Build one of the [products](#several-libraries-or-programs), with what it uses |
+| `ONLY=<product>` | Build one of the [products](#several-libraries-or-programs), with what it uses, or `all` |
 | `WERROR=1` | Warnings are errors |
 | `SHOW_FLAGS=1` `UNWIND=1` `COLOR=` | Print the commands / one line per file / `auto`, `always`, `never` |
 
@@ -193,7 +193,11 @@ use. Programs take the static libraries, shared libraries take the shared
 ones. Shared libraries are only made for targets with an OS.
 
 `_NAME`, `_TARGETS`, `_LDFLAGS`, `_LDLIBS` and [`_TOOLS`](#tools) are
-optional. `make ONLY=ssl` builds one product, with what it uses.
+optional.
+
+`make` builds them all, or only those of `DEFAULT_PRODUCTS` if it is set.
+`make ONLY=ssl` builds one product, with what it uses, and `make ONLY=all`
+everything. `make all-targets` and `make package` always build everything.
 
 ### Flags of one product
 
@@ -252,7 +256,8 @@ A target is `<arch>-<os>`. remora has `x86_64`, `linux` and `freestanding`
 A plain `make` builds for the host, and fails if `TARGETS` does not have it.
 A library that lists `<arch>-freestanding` needs no OS, so it is accepted on
 every OS of that arch. clang cross-compiles by itself; a hosted OS also needs
-its headers: `SYSROOT=<path>`.
+its headers: `SYSROOT=<path>`, or `SYSROOT_<arch>=<path>` for the commands that
+build several targets.
 
 ### Add a target
 

@@ -59,7 +59,7 @@ $(foreach p,$(PRODUCTS),$(foreach g,$(filter-out $(SRC_GROUPS),$($(p)_GROUPS)),\
 $(foreach g,$(SRC_GROUPS),$(if $(call group_users,$(g)),,$(call die,group $(g) of sources.mk is in no product: add it to a <product>_GROUPS)))
 $(foreach p,$(ACTIVE),$(foreach u,$(filter-out $(ACTIVE),$($(p)_USES)),\
 	$(call die,$(p) uses $(u)$(,) which is not built for $(TARGET): see $(u)_TARGETS)))
-$(foreach p,$(filter-out $(PRODUCTS),$(_only)),$(call die,ONLY=$(p): the products are $(PRODUCTS)))
+$(foreach p,$(filter-out $(PRODUCTS),$(_only)),$(call die,$(if $(ONLY),ONLY,DEFAULT_PRODUCTS): no product $(p)$(,) there are $(PRODUCTS)))
 $(if $(strip $(SRC)),$(call die,with PRODUCTS$(,) put the files of SRC in a group))
 endif
 
